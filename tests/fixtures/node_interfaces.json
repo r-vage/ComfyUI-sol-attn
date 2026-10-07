@@ -347,5 +347,104 @@
     "function": "patch",
     "category": "model_patches/attention",
     "display_name": "MiniMax H3 Scheduled Sol Attention Patch"
+  },
+  "MiniMaxH3DiffAidTextModulation": {
+    "inputs": {
+      "required": {
+        "model": [
+          "MODEL"
+        ],
+        "enabled": [
+          "BOOLEAN",
+          {
+            "default": true
+          }
+        ],
+        "block_indices": [
+          "STRING",
+          {
+            "default": "1,13,25,37,50",
+            "tooltip": "1-based H3 block numbers. Experimental selection; not a validated quality preset."
+          }
+        ],
+        "strength": [
+          "FLOAT",
+          {
+            "default": 0.2,
+            "min": -1.0,
+            "max": 1.0,
+            "step": 0.01,
+            "tooltip": "Scale language features by 1 + strength. Zero bypasses the patch."
+          }
+        ],
+        "sigma_start": [
+          "FLOAT",
+          {
+            "default": 0.0,
+            "min": 0.0,
+            "max": 1.0,
+            "step": 0.001,
+            "tooltip": "Lower active sigma bound: 0 is no noise, 1 is the sampler's highest sigma."
+          }
+        ],
+        "sigma_end": [
+          "FLOAT",
+          {
+            "default": 1.0,
+            "min": 0.0,
+            "max": 1.0,
+            "step": 0.001,
+            "tooltip": "Upper active sigma bound, relative to this run's highest sigma."
+          }
+        ],
+        "sigma_ramp": [
+          "FLOAT",
+          {
+            "default": 0.0,
+            "min": 0.0,
+            "max": 0.5,
+            "step": 0.001,
+            "advanced": true,
+            "tooltip": "Smooth fade outside the active sigma window. Zero uses hard boundaries."
+          }
+        ],
+        "token_weight_mode": [
+          [
+            "none",
+            "linear",
+            "exponential"
+          ],
+          {
+            "default": "none",
+            "tooltip": "Optional weighting across language tokens, skipping visual and audio rows."
+          }
+        ],
+        "token_tail": [
+          "FLOAT",
+          {
+            "default": 0.35,
+            "min": 0.0,
+            "max": 1.0,
+            "step": 0.01,
+            "advanced": true,
+            "tooltip": "Last language token's relative weight when token weighting is enabled."
+          }
+        ],
+        "cond_only": [
+          "BOOLEAN",
+          {
+            "default": true,
+            "advanced": true,
+            "tooltip": "Only modulate a confirmed conditional branch. Unconditional or unknown branches bypass."
+          }
+        ]
+      }
+    },
+    "outputs": [
+      "MODEL"
+    ],
+    "function": "patch",
+    "category": "model_patches/conditioning",
+    "display_name": "MiniMax H3 Diff-Aid Text Modulation (Experimental)"
   }
 }

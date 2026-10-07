@@ -2,6 +2,29 @@
 
 Changes to ComfyUI-sol-attn, grouped by date and version. Entries through v0.6.2 come from the original project and its contributors; their hardware measurements remain historical. Dates for those entries follow the preserved release-tag commits.
 
+## 2026-10-07
+
+### Version: 0.6.7
+
+- **Feat (New)**
+  - Add MiniMax H3 Diff-Aid Text Modulation (Experimental), with selected blocks, sigma windows, optional token weighting, and conditional-branch filtering.
+  - Modify language rows in place with text-sized scratch memory, preserving the packed activation lifetime required by AIMDO. Disabled, zero-strength, and inactive calls bypass modulation.
+  - Preserve existing block replacements and attention callbacks; compose with Sol attention, fused modulation, and FFN chunking. The text node works independently of Triton and the external Diff-Aid pack.
+- **Docs**
+  - Document node placement, 1-based block indices, compiler compatibility, and the limits of the experimental H3 conditioning heuristic in both READMEs.
+  - Extend the documented ComfyUI interface range through 0.38.0 and credit the Diff-Aid paper and xmarre's MIT-licensed implementation.
+  - Add an visual tour for all six nodes, with annotated ComfyUI screenshots and links from both READMEs. Remove the old leading README image while retaining the second README image.
+
+**Changed files:**
+
+- `h3_text_modulation.py`
+- `LICENSES/DiffAid-Patches.txt`
+- `README.md`
+- `README_ZH.md`
+- `Readme/Visual_Tour.md`
+- `Readme/assets/`
+- `pyproject.toml`
+
 ## 2026-10-02
 
 ### Version: 0.6.6

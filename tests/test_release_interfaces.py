@@ -1,6 +1,6 @@
 """Opt-in CPU checks against local ComfyUI Git tags (no downloads).
 
-Set COMFYUI_ROOT to a Git checkout containing v0.30.1 through v0.37.0.
+Set COMFYUI_ROOT to a Git checkout containing v0.30.1 through v0.38.0.
 The real release layout/helper definitions execute with PyTorch on CPU;
 only imports of ComfyUI runtime backends are excluded.
 """
@@ -16,6 +16,8 @@ from unittest.mock import patch
 
 import torch
 from test_compatibility import ROOT, h3, nodes
+
+import h3_text_modulation
 
 COMFY_ROOT = os.environ.get('COMFYUI_ROOT')
 
@@ -43,7 +45,7 @@ class WorkflowSchemaTests(unittest.TestCase):
             return value
 
         fixture = json.loads((ROOT / 'tests/fixtures/node_interfaces.json').read_text())
-        for module in (nodes, h3):
+        for module in (nodes, h3, h3_text_modulation):
             for name, cls in module.NODE_CLASS_MAPPINGS.items():
                 actual = {'inputs': cls.INPUT_TYPES(), 'outputs': cls.RETURN_TYPES,
                           'function': cls.FUNCTION, 'category': cls.CATEGORY,
@@ -57,7 +59,7 @@ class ReleaseInterfaceTests(unittest.TestCase):
     def setUpClass(cls):
         all_tags = subprocess.check_output(['git', '-C', COMFY_ROOT, 'tag', '-l'], text=True).splitlines()
         cls.tags = sorted((tag for tag in all_tags if tag.startswith('v') and
-                          (0, 30, 1) <= tuple(map(int, tag[1:].split('.'))) <= (0, 37, 0)),
+                          (0, 30, 1) <= tuple(map(int, tag[1:].split('.'))) <= (0, 38, 0)),
                          key=lambda tag: tuple(map(int, tag[1:].split('.'))))
         if not cls.tags:
             raise unittest.SkipTest('no supported release tags available locally')

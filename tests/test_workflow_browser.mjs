@@ -50,6 +50,16 @@ try {
         if (!node) throw new Error(`Missing node: ${name}`);
         app.graph.add(node);
         node.pos = [100 + app.graph._nodes.length * 35, 100];
+        if (name === 'MiniMaxH3DiffAidTextModulation') {
+          const settings = {enabled: false, block_indices: '2,7,49', strength: -0.15,
+            sigma_start: 0.2, sigma_end: 0.8, sigma_ramp: 0.1,
+            token_weight_mode: 'linear', token_tail: 0.6, cond_only: false};
+          for (const [key, value] of Object.entries(settings)) {
+            const widget = node.widgets.find(w => w.name === key);
+            if (!widget) throw new Error(`Missing text-modulation widget: ${key}`);
+            widget.value = value;
+          }
+        }
       }
       const before = app.graph.serialize();
       const snapshot = graph => graph.nodes.map(n => ({type: n.type, widgets: n.widgets_values,
@@ -64,11 +74,11 @@ try {
       app.graph.clear();
       return {before: snapshot(before), after: reloaded, again, count, remaining: app.graph._nodes.length};
     }, fixtures);
-    assert.equal(result.count, 5);
+    assert.equal(result.count, Object.keys(fixtures).length);
     assert.deepEqual(result.before, result.after);
     assert.deepEqual(result.after, result.again);
     assert.equal(result.remaining, 0);
-    console.log(`PASS five node schemas, creation, save/reload and removal (${vue ? 'Nodes 2.0' : 'classic'})`);
+    console.log(`PASS ${result.count} node schemas, creation, save/reload and removal (${vue ? 'Nodes 2.0' : 'classic'})`);
   }
 } finally {
   await browser.close();

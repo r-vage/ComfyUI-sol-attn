@@ -2,8 +2,8 @@
 # Saganaki22 (drbaph); r-vage maintains this continuation after its removal.
 [project]
 name = "comfyui-sol-attn"
-version = "0.6.6"
-description = "Triton sparse attention and MiniMax H3 memory optimizations for ComfyUI. Continued by r-vage from Saganaki22's original integration; validated on Linux with RTX 4070 Ti SUPER (Ada Lovelace, SM89)."
+version = "0.6.7"
+description = "Triton sparse attention, MiniMax H3 memory optimizations, and experimental text modulation for ComfyUI. Continued by r-vage from Saganaki22's original integration; validated on Linux with RTX 4070 Ti SUPER (Ada Lovelace, SM89)."
 readme = "README.md"
 requires-python = ">=3.10"
 license = { file = "LICENSE" }

@@ -2,7 +2,7 @@
 
 **[English](./README.md)** | **中文**
 
-**版本: v0.6.6 — 持续维护版** · [更新日志](changelog.md)
+**版本: v0.6.7 — 持续维护版** · [更新日志](changelog.md)
 
 [![ComfyUI](https://img.shields.io/badge/ComfyUI-Custom%20Node-orange)](https://github.com/comfyanonymous/ComfyUI)
 [![Platform](https://img.shields.io/badge/tested-Linux%20Mint%2022.3-blue)](https://linuxmint.com/)
@@ -10,7 +10,20 @@
 [![Triton](https://img.shields.io/badge/Triton-3.6.0-blue)](https://github.com/triton-lang/triton)
 [![License](https://img.shields.io/badge/License-Apache%202.0-green)](LICENSE)
 
-ComfyUI 视频扩散模型的稀疏注意力与显存优化节点包，基于 NVIDIA 的 **Sol-Attn** Triton 参考内核构建。本持续维护版在 **Linux Mint 22.3、NVIDIA RTX 4070 Ti SUPER（Ada Lovelace、SM89、16 GB 显存）** 上开发和验证。包含一个通用的逐模型 Sol-Attn 补丁,以及四个 MiniMax H3 专用节点:零拷贝注意力、调度稀疏、逐位精确的调制融合和前馈峰值显存削减。
+ComfyUI 视频扩散模型的稀疏注意力与显存优化节点包，基于 NVIDIA 的 **Sol-Attn** Triton 参考内核构建。本持续维护版在 **Linux Mint 22.3、NVIDIA RTX 4070 Ti SUPER（Ada Lovelace、SM89、16 GB 显存）** 上开发和验证。包含一个通用的逐模型 Sol-Attn 补丁，以及五个 MiniMax H3 专用节点：零拷贝注意力、调度稀疏、逐位精确的调制融合、前馈峰值显存削减和实验性文本调制。
+
+## 节点图解
+
+[图解教程](Readme/Visual_Tour.md)包含全部六个节点的真实 ComfyUI 截图、编号标注和接线说明（英文）。
+
+| 节点 | 图解内容 |
+| --- | --- |
+| [Sol-Attn 稀疏注意力](Readme/Visual_Tour.md#sol-attn-sparse-attention) | 模型接入位置、tau、回退阈值和 INT8 选项 |
+| [H3 显存高效 Sol 注意力](Readme/Visual_Tour.md#minimax-h3-memory-efficient-sol-attention-patch) | 固定 tau、条件保护和稠密层排除 |
+| [H3 调度 Sol 注意力](Readme/Visual_Tour.md#minimax-h3-scheduled-sol-attention-patch) | tau 渐变、初始稠密区间和曲线预览输出 |
+| [H3 Fused Modulation](Readme/Visual_Tour.md#minimax-h3-fused-modulation) | 启用开关及与其他 H3 补丁的组合 |
+| [H3 分块前馈](Readme/Visual_Tour.md#minimax-h3-chunk-feedforward) | 分块数量、序列长度阈值和检查点对显存收益的影响 |
+| [H3 Diff-Aid 文本调制](Readme/Visual_Tour.md#minimax-h3-diff-aid-text-modulation) | 实验性层选择、sigma 窗口和语言 token 加权 |
 
 ## 持续维护与作者署名
 
@@ -22,18 +35,21 @@ ComfyUI 视频扩散模型的稀疏注意力与显存优化节点包，基于 NV
 
 > 内核来源：`sol_kernel/` 包含 NVIDIA 的 Apache-2.0 源码及仓库修改。保留跨步 Triton 指针路径、残差 INT8 扩展和历史 Windows/SM120 支持。当前 Linux/SM89 环境使用 Triton，不使用 SM120 CuTe 后端。
 
+实验性文本调制节点基于 **xmarre 的 [ComfyUI-DiffAid-Patches](https://github.com/xmarre/ComfyUI-DiffAid-Patches)** 和 **Li 等人的 [Diff-Aid 论文](https://arxiv.org/abs/2602.13585)**，改编部分保留 [MIT 许可证](LICENSES/DiffAid-Patches.txt)。本节点不含训练后的 Aid 网络，尚未证实 H3 视频质量收益。
+
 ## ComfyUI 兼容性与验证
 
-支持的接口范围为 **0.30.1–0.37.0**。ComfyUI 0.30.0 已有原生 MiniMax H3 支持；本仓库仍以最初测试的 0.30.1 为支持下限。运行时按功能检测，不按版本号分支。节点 ID、输入顺序、默认值和输出类型保持不变。
+支持的接口范围为 **0.30.1–0.38.0**。ComfyUI 0.30.0 已有原生 MiniMax H3 支持；本仓库仍以最初测试的 0.30.1 为支持下限。运行时按功能检测，不按版本号分支。现有节点 ID、输入顺序、默认值和输出类型保持不变。
 
 存在掩码或禁用低精度注意力时，使用已捕获的注意力后端。H3 条件保护要求当前调用具有有效布局；布局不可用时回退到稠密注意力。逐 token 调制行使用原始 eager 块；没有 Triton 时前馈分块仍可使用。兼容性改动详见[更新日志](changelog.md)。
 
-本次验证：CPU 包装器回归和真实发布版的布局/eager forward 定义通过了本地 **v0.30.1 至 v0.37.0 共 22 个标签**检查。**RTX 4070 Ti SUPER（SM89）** 上的 GPU 回归通过，覆盖真实块融合/回调、逐 token 调制 eager 回退、条件查询行与稠密注意力对比、INT8 路径和激活交接。**仅适用于 SM120 的 pointer/TMA 对比已跳过**。在 **ComfyUI 0.37.0 / 前端 1.53.6** 上，采用隔离的多用户后端加 Vite 提供已安装前端资源，五个节点在经典画布和 Nodes 2.0 中均通过创建与工作流保存/重载检查；未验证未构建的前端源码。以上不代表所有版本和 GPU 的完整生成质量或性能验证；真实检查点生成及更广泛的 GPU 验证仍待完成。
+本次验证：CPU 包装器回归和真实发布版的布局/eager forward 定义通过了本地 **v0.30.1 至 v0.38.0 共 27 个标签**检查。**ComfyUI 0.38.0 / RTX 4070 Ti SUPER（SM89）** 上的 GPU 回归通过，覆盖真实块融合/回调、逐 token 调制 eager 回退、条件查询行与稠密注意力对比、INT8 路径和激活交接。新文本节点也通过了重复 AIMDO 分配记录、token 权重模式，以及与 Sol 注意力、调制融合、FFN 分块共同运行真实 H3 块的检查。**仅适用于 SM120 的 pointer/TMA 对比已跳过**。以上不代表所有版本和 GPU 的完整生成质量或性能验证；真实检查点生成及更广泛的 GPU 验证仍待完成。
 
 CPU 回归无需 CUDA 或 Triton（需要 PyTorch）：
 
 ```bash
 python -m unittest discover -s tests -p test_compatibility.py -v
+python -m unittest discover -s tests -p test_text_modulation.py -v
 ```
 
 将 `COMFYUI_ROOT` 指向含发布标签的本地 ComfyUI Git 仓库以检查接口，或指向已安装源码以运行 GPU 集成测试：
@@ -41,9 +57,10 @@ python -m unittest discover -s tests -p test_compatibility.py -v
 ```bash
 COMFYUI_ROOT=/path/to/ComfyUI python -m unittest discover -s tests -p test_release_interfaces.py -v
 COMFYUI_ROOT=/path/to/ComfyUI python tests/test_optimizations.py -v
+COMFYUI_ROOT=/path/to/ComfyUI python tests/check_text_modulation_aimdo.py
 ```
 
-可选浏览器测试 `tests/test_workflow_browser.mjs` 使用 `COMFY_TEST_URL`、`PLAYWRIGHT_MODULE`（现有模块入口的绝对路径）和可选的 `CHROMIUM_EXECUTABLE`。请使用隔离的测试服务器存储；若无用户，测试会创建测试用户，并切换其渲染器设置。
+六个节点在 **ComfyUI 0.38.0 / 前端 1.53.10** 的经典画布和 Nodes 2.0 中通过创建及工作流保存/重载检查，使用隔离的 CPU 多用户后端提供已安装前端资源，未验证未构建的前端源码。可选浏览器测试 `tests/test_workflow_browser.mjs` 使用 `COMFY_TEST_URL`、`PLAYWRIGHT_MODULE`（现有模块入口的绝对路径）和可选的 `CHROMIUM_EXECUTABLE`。请使用隔离的测试服务器存储；若无用户，测试会创建测试用户，并切换其渲染器设置。
 
 ## 为什么选择本仓库
 
@@ -71,7 +88,7 @@ RTX 5090 的历史实测(发布矩阵见 [BENCHMARKS.md](BENCHMARKS.md),2026-08-
 - NVIDIA GPU:**SM86、SM89、SM90、SM100、SM120 或 SM121** —— SM86/89/120 运行指针 forward,SM90/100/121 运行 TMA。SM120 由原项目在 Windows 上完成测试和基准;SM86 已在 RTX 30 系列上完成硬件冒烟测试;SM89 已由社区在 RTX 4080 SUPER 上完成硬件冒烟测试([issue #2](https://github.com/Saganaki22/ComfyUI-sol-attn/issues/2));SM121(DGX Spark)也已由社区测试。SM89 注意力性能也已在本地 RTX 4070 Ti SUPER 上实测，见[基准测试](#基准测试)。SM86 尚未完成性能基准。
 - 支持 CUDA 与 **bfloat16** 的 PyTorch
 - 带有 `triton.tools.tensor_descriptor`(TMA)的 **Triton** —— 已在 3.6.0 上验证
-- ComfyUI **0.30.1–0.37.0**（按功能检测兼容性；验证范围见下文）
+- ComfyUI **0.30.1–0.38.0**（按功能检测兼容性；验证范围见上文）
 - 使用 MiniMax H3 节点时:需要 MiniMax H3 检查点,例如放置于 `ComfyUI/models/diffusion_models/` 的 `minimax_h3_fl2va_pruned_int8_convrot.safetensors`
 - matplotlib(可选 —— 仅用于 tau 调度预览图)
 
@@ -90,10 +107,10 @@ git clone https://github.com/r-vage/ComfyUI-sol-attn.git
 Linux Mint 22.3 (x86_64) · NVIDIA driver 595.91.07
 RTX 4070 Ti SUPER · Ada Lovelace · SM89 · 16 GB VRAM
 Python 3.12.10 · PyTorch 2.10.0+cu130 · Triton 3.6.0
-ComfyUI 0.37.0 · frontend 1.53.6 · SageAttention 2.2.0
+ComfyUI 0.38.0 · frontend 1.53.10 · SageAttention 2.2.0
 ```
 
-CPU 接口检查覆盖 ComfyUI 0.30.1–0.37.0。当前机器已通过 GPU 内核、真实块回归以及 [BENCHMARKS.md](BENCHMARKS.md) 中的注意力微基准。完整检查点的生成质量和端到端生成性能尚未在此验证。
+CPU 接口检查覆盖 ComfyUI 0.30.1–0.38.0。当前机器已通过 GPU 内核和真实块回归；此前的注意力微基准见 [BENCHMARKS.md](BENCHMARKS.md)。完整检查点的生成质量和端到端生成性能尚未在此验证。
 
 ### 上游历史测试环境
 
@@ -118,6 +135,7 @@ UNETLoader → (LoRA / 其他模型补丁)
           → MiniMax H3 Scheduled Sol Attention Patch(或 Memory Efficient 版)
           → MiniMax H3 Fused Modulation
           → MiniMax H3 Chunk FeedForward
+          → MiniMax H3 Diff-Aid Text Modulation（可选，实验性）
           → EasyCache(可选,核心节点)
           → guider / sampler
 ```
@@ -127,6 +145,7 @@ UNETLoader → (LoRA / 其他模型补丁)
 - **在此组合中,通用 `SolAttentionPatch` 不能替代 MiniMax 专用 Sol 节点。** KJNodes 的 MiniMax 显存高效 Sage 补丁会直接替换各 H3 注意力模块的 `forward`,绕过通用节点使用的全局注意力覆盖。
 - **Fused Modulation 与注意力后端无关。** 它可放在注意力补丁前后,并动态调用已安装的 H3 attention/MLP 对象补丁。为清晰起见建议使用上图顺序。KJNodes 的 `MiniMax H3 Low VRAM Attention` 会替换整个 block forward,因此不能与本融合叠加;遇到已有的未知 block-forward 补丁时,本节点会保留原补丁。
 - 非 H3 模型请改用通用的 `SolAttentionPatch`:`UNETLoader → Sol-Attn → guider`。
+- 本地文本调制节点用于**替换**外部 `MiniMax H3 Diff-Aid Sparse Patch`。叠加外部节点仍会引入完整流克隆和 AIMDO 错误。新节点尚未验证 Spectrum 等缓存专用集成。
 
 ## 节点
 
@@ -240,6 +259,29 @@ UNETLoader → MiniMax H3 Memory Efficient Sol Attention Patch → BasicGuider
 收益随打包序列长度线性增长:中间张量每 token 占 56 KB,因此节省量从 8K tokens 的约 238 MiB 增长到 65K 的约 1.9 GiB(实测,×2 分块,int8 检查点)。低于 `min_tokens` 时本节点完全不生效 —— 想在短视频上也获得缓解就调低,只关心长视频就调高。
 
 **输出:** `model`(`MODEL`)
+
+</details>
+
+<details>
+<summary><strong>6. MiniMax H3 Diff-Aid Text Modulation (Experimental)</strong> —— 实验性语言条件，<code>model_patches/conditioning</code></summary>
+
+在选定块内仅对 `mod_segments` 标记的语言行应用 `text = text + text * alpha`。保留视觉间隔、参考、音频和目标视频行，原位更新 H3 残差流，仅使用文本大小的临时内存，避免外部 Diff-Aid 完整流克隆引发的 AIMDO 错误。Comfy 编译器可以保持启用。
+
+本节点是推理期启发式调制，不含训练后的 Aid 权重，也没有已证实的 H3 质量收益。建议用相同种子和提示词对比启用与禁用结果。
+
+| 参数 | 默认值 | 说明 |
+|---|---|---|
+| `model` | 必填 | 原生 MiniMax H3 模型。 |
+| `enabled` | `True` | `False` 不添加补丁，直接返回输入模型。 |
+| `block_indices` | `1,13,25,37,50` | **从 1 开始**的块编号，与 Sol 的 `dense_blocks` 不同；此选取为实验性配置。 |
+| `strength` | `0.20` | 基础调制强度；零值完全旁路。 |
+| `sigma_start`, `sigma_end` | `0.0`, `1.0` | 相对当前采样最高 sigma 的激活窗口；`1` 为高噪声，`0` 为无噪声。 |
+| `sigma_ramp` | `0.0` | 窗口外的平滑过渡宽度，零值为硬边界。 |
+| `token_weight_mode` | `none` | `none`、`linear` 或 `exponential`，仅沿语言 token 计数。 |
+| `token_tail` | `0.35` | 启用权重时，最后一个语言 token 的相对权重。 |
+| `cond_only` | `True` | 仅作用于已确认的条件分支，未知或无条件分支旁路。 |
+
+调度使用当前采样的 `sample_sigmas`，不跨运行缓存初始 sigma。自定义窗口要求采样器提供该元数据。现有块替换和注意力回调继续保留。节点 ID 为 `MiniMaxH3DiffAidTextModulation`，输出 `model`（`MODEL`）；无需安装外部 Diff-Aid、Triton 或额外依赖。
 
 </details>
 

@@ -1,12 +1,8 @@
 # ComfyUI-sol-attn
 
-<img width="1103" height="1085" alt="image" src="https://github.com/user-attachments/assets/00612c2c-aba0-4806-adca-bd58ec15b9dc" />
-
-
-
 **English** | **[中文](./README_ZH.md)**
 
-**Version: v0.6.6 — maintained continuation** · [Changelog](changelog.md)
+**Version: v0.6.7 — maintained continuation** · [Changelog](changelog.md)
 
 [![ComfyUI](https://img.shields.io/badge/ComfyUI-Custom%20Node-orange)](https://github.com/comfyanonymous/ComfyUI)
 [![Platform](https://img.shields.io/badge/tested-Linux%20Mint%2022.3-blue)](https://linuxmint.com/)
@@ -14,7 +10,20 @@
 [![Triton](https://img.shields.io/badge/Triton-3.6.0-blue)](https://github.com/triton-lang/triton)
 [![License](https://img.shields.io/badge/License-Apache%202.0-green)](LICENSE)
 
-Sparse attention and memory patches for video diffusion in ComfyUI, built around NVIDIA's **Sol-Attn** Triton reference kernel. This continuation is developed and validated on **Linux Mint 22.3 with an NVIDIA RTX 4070 Ti SUPER (Ada Lovelace, SM89, 16 GB VRAM)**. Ships a generic per-model Sol-Attn patch plus four MiniMax H3-specific nodes for copy-free attention, scheduled sparsity, exact modulation fusion, and feed-forward peak-memory reduction.
+Sparse attention and memory patches for video diffusion in ComfyUI, built around NVIDIA's **Sol-Attn** Triton reference kernel. This continuation is developed and validated on **Linux Mint 22.3 with an NVIDIA RTX 4070 Ti SUPER (Ada Lovelace, SM89, 16 GB VRAM)**. Ships a generic per-model Sol-Attn patch plus five MiniMax H3-specific nodes for copy-free attention, scheduled sparsity, exact modulation fusion, feed-forward peak-memory reduction, and experimental text modulation.
+
+## Visual tour
+
+The [visual tour](Readme/Visual_Tour.md) covers every node with an annotated screenshot of its real ComfyUI controls and a short wiring guide.
+
+| Node | What the tour covers |
+| --- | --- |
+| [Sol-Attn sparse attention](Readme/Visual_Tour.md#sol-attn-sparse-attention) | Model placement, tau, fallback thresholds, and INT8 options |
+| [H3 Memory Efficient Sol Attention](Readme/Visual_Tour.md#minimax-h3-memory-efficient-sol-attention-patch) | Fixed tau, conditioning sinks, and dense-block exclusions |
+| [H3 Scheduled Sol Attention](Readme/Visual_Tour.md#minimax-h3-scheduled-sol-attention-patch) | Tau ramps, dense starts, and the schedule-preview output |
+| [H3 Fused Modulation](Readme/Visual_Tour.md#minimax-h3-fused-modulation) | The enable switch and composition with other H3 patches |
+| [H3 Chunk FeedForward](Readme/Visual_Tour.md#minimax-h3-chunk-feedforward) | Chunk count, sequence gating, and checkpoint-dependent savings |
+| [H3 Diff-Aid Text Modulation](Readme/Visual_Tour.md#minimax-h3-diff-aid-text-modulation) | Experimental block selection, sigma windows, and language-token weighting |
 
 ## Continuation and credits
 
@@ -26,18 +35,21 @@ Repository: [r-vage/ComfyUI-sol-attn](https://github.com/r-vage/ComfyUI-sol-attn
 
 > Kernel provenance: `sol_kernel/` contains vendored NVIDIA source (Apache-2.0) with repository modifications. The strided Triton pointer path, residual-INT8 extensions, and historical Windows/SM120 support are retained. The current Linux/SM89 setup uses Triton, not an SM120 CuTe backend.
 
+The experimental text-modulation node credits **xmarre's [ComfyUI-DiffAid-Patches](https://github.com/xmarre/ComfyUI-DiffAid-Patches)** and **Li et al.'s [Diff-Aid paper](https://arxiv.org/abs/2602.13585)**. Adapted source retains its [MIT notice](LICENSES/DiffAid-Patches.txt). The node contains no trained Aid network; H3 video quality gains have not been established.
+
 ## ComfyUI compatibility and validation
 
-Supported interface range: **0.30.1–0.37.0**. Native MiniMax H3 already exists in 0.30.0; 0.30.1 remains this repository's original tested baseline and support floor. Runtime dispatch checks capabilities, without version-number branches. Node IDs, input ordering/defaults, and output types are unchanged.
+Supported interface range: **0.30.1–0.38.0**. Native MiniMax H3 already exists in 0.30.0; 0.30.1 remains this repository's original tested baseline and support floor. Runtime dispatch checks capabilities, without version-number branches. Existing node IDs, input ordering/defaults, and output types are unchanged.
 
 Masks and precision opt-outs use the captured attention backend. H3 conditioning protection requires a valid current-call layout; unavailable layouts use dense attention. Per-token modulation rows use the original eager block, and feed-forward chunking remains usable without Triton. See the [changelog](changelog.md) for the compatibility changes.
 
-Validation coverage: CPU wrapper regressions and real release layout/eager-forward definitions passed against all **22 locally available tags from v0.30.1 through v0.37.0**. GPU regressions passed on an **RTX 4070 Ti SUPER (SM89)**, including real-block fusion/callbacks, eager tensor-row fallback, conditioning query rows versus dense attention, INT8 paths, and activation handoff. The **SM120-only pointer/TMA comparison was skipped**. Browser creation and workflow save/reload passed for all five nodes in classic and Nodes 2.0 on **ComfyUI 0.37.0 / frontend 1.53.6**, using an isolated multi-user backend plus Vite serving the installed frontend assets. Unbuilt frontend source was not tested. These checks do **not** establish full-generation quality or performance across every release/GPU; checkpoint generation and broader GPU validation remain pending.
+Validation coverage: CPU wrapper regressions and real release layout/eager-forward definitions passed against all **27 locally available tags from v0.30.1 through v0.38.0**. GPU regressions passed on **ComfyUI 0.38.0 / RTX 4070 Ti SUPER (SM89)**, including real-block fusion/callbacks, eager tensor-row fallback, conditioning query rows versus dense attention, INT8 paths, and activation handoff. The new text node also passes repeated AIMDO recording scopes, token-weighting modes, and a real H3 block with Sol attention, modulation fusion, and FFN chunking together. The **SM120-only pointer/TMA comparison was skipped**. These checks do **not** establish full-generation quality or performance across every release/GPU; checkpoint generation and broader GPU validation remain pending.
 
 Run CPU regressions without CUDA or Triton (PyTorch required):
 
 ```bash
 python -m unittest discover -s tests -p test_compatibility.py -v
+python -m unittest discover -s tests -p test_text_modulation.py -v
 ```
 
 Set `COMFYUI_ROOT` to a local ComfyUI Git checkout with release tags to check interfaces, or to an installed source checkout for GPU integration:
@@ -45,9 +57,10 @@ Set `COMFYUI_ROOT` to a local ComfyUI Git checkout with release tags to check in
 ```bash
 COMFYUI_ROOT=/path/to/ComfyUI python -m unittest discover -s tests -p test_release_interfaces.py -v
 COMFYUI_ROOT=/path/to/ComfyUI python tests/test_optimizations.py -v
+COMFYUI_ROOT=/path/to/ComfyUI python tests/check_text_modulation_aimdo.py
 ```
 
-The optional `tests/test_workflow_browser.mjs` uses `COMFY_TEST_URL`, `PLAYWRIGHT_MODULE` (an existing module's absolute entry path), and optionally `CHROMIUM_EXECUTABLE`. Use isolated test-server storage; the harness creates a test user if none exists and changes that user's renderer setting.
+All six nodes passed browser creation and workflow save/reload in classic and Nodes 2.0 on **ComfyUI 0.38.0 / frontend 1.53.10**, using an isolated CPU-only multi-user backend serving the installed frontend assets. Unbuilt frontend source was not tested. The optional `tests/test_workflow_browser.mjs` uses `COMFY_TEST_URL`, `PLAYWRIGHT_MODULE` (an existing module's absolute entry path), and optionally `CHROMIUM_EXECUTABLE`. Use isolated test-server storage; the harness creates a test user if none exists and changes that user's renderer setting.
 
 ## Why this repo
 
@@ -67,6 +80,7 @@ Historical measurements on an RTX 5090 (release matrix in [BENCHMARKS.md](BENCHM
 - **Scheduled sparsity** — ramp `tau` across sampling (sparse early, dense late) with a plotted schedule preview.
 - **Bit-exact H3 modulation fusion** — combines segmented AdaLN and gated residual elementwise work without changing eager BF16 output or the selected attention backend.
 - **Feed-forward chunking** — caps MiniMax H3's MLP peak activation memory, bit-identical output.
+- **Experimental H3 text modulation** — adjust language features at selected blocks and sigma levels without cloning the packed video/audio activation. Independent of Triton; preserves AIMDO allocation recording.
 - **Honest fallback** — any shape or GPU the kernel can't handle uses your normal attention backend and logs why; `strict` mode raises instead while validating a new environment.
 - **No new dependencies** — torch and Triton only; matplotlib is used for the schedule plot when available.
 
@@ -75,7 +89,7 @@ Historical measurements on an RTX 5090 (release matrix in [BENCHMARKS.md](BENCHM
 - NVIDIA GPU: **SM86, SM89, SM90, SM100, SM120, or SM121** — SM86/89/120 run the pointer forward kernels; SM90/100/121 run TMA. SM120 was tested and benchmarked by the original project on Windows; SM86 is community hardware smoke-tested on an RTX 3090ti, SM89 is community hardware smoke-tested on an RTX 4080 SUPER ([issue #2](https://github.com/Saganaki22/ComfyUI-sol-attn/issues/2)); and SM121 (DGX Spark) is community-tested. SM89 attention performance is also measured locally on an RTX 4070 Ti SUPER; see [Benchmarks](#benchmarks). SM86 performance is not yet benchmarked here.
 - PyTorch with CUDA, **bfloat16** support
 - **Triton** with `triton.tools.tensor_descriptor` (TMA) — verified on 3.6.0
-- ComfyUI **0.30.1–0.37.0** (capability-based compatibility; see validation below)
+- ComfyUI **0.30.1–0.38.0** (capability-based compatibility; see validation above)
 - For the MiniMax H3 nodes: a MiniMax H3 checkpoint, e.g. `minimax_h3_fl2va_pruned_int8_convrot.safetensors` in `ComfyUI/models/diffusion_models/`
 - matplotlib (optional — only for the tau schedule preview image)
 
@@ -94,10 +108,10 @@ Restart ComfyUI after placing this continuation in `custom_nodes`. Use one copy 
 Linux Mint 22.3 (x86_64) · NVIDIA driver 595.91.07
 RTX 4070 Ti SUPER · Ada Lovelace · SM89 · 16 GB VRAM
 Python 3.12.10 · PyTorch 2.10.0+cu130 · Triton 3.6.0
-ComfyUI 0.37.0 · frontend 1.53.6 · SageAttention 2.2.0
+ComfyUI 0.38.0 · frontend 1.53.10 · SageAttention 2.2.0
 ```
 
-CPU interface checks span ComfyUI 0.30.1–0.37.0. The current machine passed GPU kernel and real-block regression tests and the attention microbenchmarks in [BENCHMARKS.md](BENCHMARKS.md). Full-checkpoint generation quality and end-to-end generation performance remain unvalidated here.
+CPU interface checks span ComfyUI 0.30.1–0.38.0. The current machine passed GPU kernel and real-block regression tests; the earlier attention microbenchmarks are in [BENCHMARKS.md](BENCHMARKS.md). Full-checkpoint generation quality and end-to-end generation performance remain unvalidated here.
 
 ### Historical upstream environment
 
@@ -127,6 +141,7 @@ UNETLoader → (LoRA / other model patches)
           → MiniMax H3 Scheduled Sol Attention Patch   (or the Memory Efficient one)
           → MiniMax H3 Fused Modulation
           → MiniMax H3 Chunk FeedForward
+          → MiniMax H3 Diff-Aid Text Modulation (optional, experimental)
           → EasyCache (optional, core node)
           → guider / sampler
 ```
@@ -136,6 +151,7 @@ UNETLoader → (LoRA / other model patches)
 - **The generic `SolAttentionPatch` is not a substitute for the MiniMax-specific Sol node in this stack.** KJNodes' MiniMax memory-efficient Sage patch replaces each H3 attention module's `forward` directly, bypassing the global attention override that the generic node uses.
 - **Fused Modulation is attention-independent.** It can sit before or after the attention patches and dynamically calls whichever H3 attention/MLP object patches are installed. The order shown above is recommended for readability. KJNodes' separate `MiniMax H3 Low VRAM Attention` replaces the whole block forward and therefore does not stack with this node; the fusion leaves an already block-patched layer unchanged.
 - For non-H3 models use the generic `SolAttentionPatch` instead: `UNETLoader → Sol-Attn → guider`.
+- Use the local text-modulation node **instead of** the external `MiniMax H3 Diff-Aid Sparse Patch`. Stacking the external patch still introduces its full-stream clone and AIMDO failure. Cache-specific integrations such as Spectrum have not been validated with this new node.
 
 ## Nodes
 
@@ -249,6 +265,31 @@ Chunking is token-independent math and retains H3's INT8 ConvRot path, whose act
 The benefit scales linearly with the packed sequence: the intermediate is 56 KB per token, so the saving grows from ~238 MiB at 8K tokens to ~1.9 GiB at 65K (measured, ×2 chunks, int8 checkpoint). Below `min_tokens` the node does nothing at all — lower it if you want relief on short renders too, raise it if you only care about long ones.
 
 **Output:** `model` (`MODEL`)
+
+</details>
+
+<details>
+<summary><strong>6. MiniMax H3 Diff-Aid Text Modulation (Experimental)</strong> — language conditioning, <code>model_patches/conditioning</code></summary>
+
+Applies `text = text + text * alpha` to native H3 language rows at selected blocks. `mod_segments` determines language scope, preserving visual interruptions, reference rows, audio, and target video. The patch updates H3's owned residual stream in place and uses text-sized scratch space. It avoids the full-stream clone that causes the external H3 Diff-Aid node to fail under AIMDO; the Comfy compiler can remain enabled.
+
+This is an inference heuristic inspired by Diff-Aid, with no trained Aid weights or proven H3 quality benefit. Its “sparse” block selection does not accelerate attention. Compare the same seed and prompt with the node enabled and disabled before adopting it.
+
+| Parameter | Default | Description |
+|---|---|---|
+| `model` | required | Native MiniMax H3 model. |
+| `enabled` | `True` | `False` returns the incoming model without adding patches. |
+| `block_indices` | `1,13,25,37,50` | **1-based** block numbers, unlike Sol's `dense_blocks`. This selection is experimental. |
+| `strength` | `0.20` | Base language modulation. Zero is a complete bypass. |
+| `sigma_start`, `sigma_end` | `0.0`, `1.0` | Active window relative to the current sampler's highest sigma; `1` is high noise and `0` is no noise. |
+| `sigma_ramp` | `0.0` | Smooth shoulders outside the window; zero gives hard boundaries. |
+| `token_weight_mode` | `none` | `none`, `linear`, or `exponential`, across language tokens only. |
+| `token_tail` | `0.35` | Relative weight of the last language token in a weighted mode. |
+| `cond_only` | `True` | Only modify a confirmed conditional branch. Unknown or unconditional branches bypass. |
+
+Scheduling reads the current call's `sample_sigmas`; interrupted or restarted runs do not inherit a cached first sigma. Custom sigma windows require a sampler that publishes this metadata. Existing block replacements and explicit attention callbacks remain in the call chain. Disabled, zero-strength, out-of-window, and excluded-branch calls perform no text update.
+
+Node ID: `MiniMaxH3DiffAidTextModulation`. Output: `model` (`MODEL`). No Diff-Aid installation, Triton, or extra dependency is needed for this node.
 
 </details>
 
